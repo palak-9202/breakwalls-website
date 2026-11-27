@@ -8,66 +8,266 @@
   margin-bottom: 4rem;
 }
 
-.solutions__grid {
+/* ── The stack: laid like bricks ──────────────────────────────────────────────
+   5-column grid, each container spans 2 columns. Every other row starts one
+   column in, giving a half-container offset:
+     [ 1 ][ 2 ]
+        [ 3 ][ 4 ]
+     [ 5 ][ 6 ]
+   The yard is sized independently of the 1200px page container: it keeps a
+   side margin of --yard-gutter (scales with the window) and caps at 1280px.
+   ─────────────────────────────────────────────────────────────────────────── */
+.solutions__yard {
+  --yard-gutter: clamp(2rem, 6vw, 6rem);   /* space between page edge and stack */
+  --yard-w: min(calc(100vw - 2 * var(--yard-gutter)), 1280px);
+  width: var(--yard-w);
+  margin-left: calc((100% - var(--yard-w)) / 2);
+
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 1.25rem;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-rows: 1fr;          /* equal rows → 50% height is the middle row */
+  gap: 4rem 14px;               /* row gap leaves room to see roofs/undersides */
+
+  /* Eye level sits in the middle of the stack (row 2) */
+  perspective: 900px;
+  perspective-origin: 50% 50%;
+  transform-style: preserve-3d;
 }
 
-.solutions__card {
-  padding: 2rem 2rem 2.25rem;
-  background: #0a1f22;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
+.solutions__yard .cbox:nth-child(4n + 1) { grid-column: 1 / span 2; }
+.solutions__yard .cbox:nth-child(4n + 2) { grid-column: 3 / span 2; }
+.solutions__yard .cbox:nth-child(4n + 3) { grid-column: 2 / span 2; }
+.solutions__yard .cbox:nth-child(4n + 4) { grid-column: 4 / span 2; }
+
+/* ── One container (side view) ──────────────────────────────────────────────
+   Layering (front to back) — kept on distinct depths so Safari never has to
+   guess which of two coplanar layers goes on top (it guessed wrong and hid
+   the text behind the paint):
+     z = +0.5px  text, ID marks, corner castings
+     z = 0       .cbox itself: paint + frame
+     z < 0       3D faces swinging back into the screen
+   (The paint must stay on .cbox: a separate paint layer left a hairline seam
+   where it meets the 3D faces.)
+   ─────────────────────────────────────────────────────────────────────────── */
+.cbox {
+  --frame: color-mix(in srgb, var(--box) 62%, #000);
+  --rail: 11px;     /* top & bottom rail thickness */
+  --post: 16px;     /* corner post width */
+  --depth: 220px;   /* how deep the container goes into the screen */
+  --pad-x: 1.4rem;  /* text inset from the corner posts */
+  --pad-top: 1.2rem;
+  --more-band: 1.8rem; /* strip at the bottom reserved for "+N more" */
+
+  position: relative;
+  transform-style: preserve-3d;
+
+  /* Locked to a 20ft container's proportions (6.06m × 2.59m ≈ 2.3 : 1).
+     The box has no in-flow content, so text can never stretch it. */
+  aspect-ratio: 2.3 / 1;
+  min-height: 0;
+  color: #fff;
+
+  /* Corrugated wall: vertical ridges over the paint colour */
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.07) 0 5px,
+      rgba(255, 255, 255, 0.00) 5px 9px,
+      rgba(0, 0, 0, 0.16)       9px 12px,
+      rgba(0, 0, 0, 0.00)       12px 18px
+    ),
+    var(--box);
+
+  /* Frame: rails top/bottom + corner posts left/right */
+  box-shadow:
+    inset 0  var(--rail) 0 var(--frame),
+    inset 0 calc(var(--rail) * -1) 0 var(--frame),
+    inset  var(--post) 0 0 var(--frame),
+    inset calc(var(--post) * -1) 0 0 var(--frame);
 }
 
-.solutions__card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+/* Everything painted on top of the wall sits half a pixel in front of it */
+.cbox__body,
+.cbox__marks,
+.cbox__corner,
+.cbox__more {
+  transform: translateZ(0.5px);
 }
 
-.solutions__card-header {
+/* ── 3D faces ─────────────────────────────────────────────────────────────────
+   Each face is hinged on an edge of the front and swung back into the screen.
+   Faces on the side away from eye level fold in behind the front and are hidden. */
+.cbox__face {
+  position: absolute;
+  pointer-events: none;
+}
+
+/* Roof: lit from above, corrugated */
+.cbox__face--top {
+  left: 0; top: 0;
+  width: 100%;
+  height: var(--depth);
+  transform-origin: top;
+  transform: rotateX(-90deg);
+  background:
+    repeating-linear-gradient(90deg,
+      rgba(255, 255, 255, 0.10) 0 5px, transparent 5px 12px, rgba(0, 0, 0, 0.12) 12px 18px),
+    color-mix(in srgb, var(--box) 78%, #fff);
+}
+
+/* Underside: in shadow, with cross-members */
+.cbox__face--bottom {
+  left: 0; bottom: 0;
+  width: 100%;
+  height: var(--depth);
+  transform-origin: bottom;
+  transform: rotateX(90deg);
+  background:
+    repeating-linear-gradient(90deg,
+      rgba(0, 0, 0, 0.35) 0 8px, transparent 8px 40px),
+    color-mix(in srgb, var(--box) 40%, #000);
+}
+
+/* End walls */
+.cbox__face--left,
+.cbox__face--right {
+  top: 0;
+  width: var(--depth);
+  height: 100%;
+  background:
+    repeating-linear-gradient(90deg,
+      rgba(255, 255, 255, 0.06) 0 6px, transparent 6px 14px, rgba(0, 0, 0, 0.18) 14px 18px),
+    color-mix(in srgb, var(--box) 58%, #000);
+}
+
+.cbox__face--left {
+  left: 0;
+  transform-origin: left;
+  transform: rotateY(90deg);
+}
+
+.cbox__face--right {
+  right: 0;
+  transform-origin: right;
+  transform: rotateY(-90deg);
+}
+
+/* Corner castings */
+.cbox__corner {
+  position: absolute;
+  width: calc(var(--post) + 6px);
+  height: calc(var(--rail) + 8px);
+  background:
+    radial-gradient(ellipse 4px 3px at 50% 50%, rgba(0, 0, 0, 0.75) 98%, transparent 100%),
+    color-mix(in srgb, var(--box) 45%, #000);
+}
+.cbox__corner--tl { top: 0;    left: 0;  }
+.cbox__corner--tr { top: 0;    right: 0; }
+.cbox__corner--bl { bottom: 0; left: 0;  }
+.cbox__corner--br { bottom: 0; right: 0; }
+
+/* Stencilled ID marks */
+.cbox__marks {
+  position: absolute;
+  top: calc(var(--rail) + 0.7rem);
+  right: calc(var(--post) + 1rem);
   display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  margin-bottom: 1.5rem;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.15rem;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.55);
+}
+.cbox__code { font-size: 0.72rem; }
+.cbox__size { font-size: 0.62rem; }
+
+/* Text area: a fixed box inside the frame. Its size comes only from the
+   container, never from the text, and it clips anything that doesn't fit —
+   so text can't escape the container in any browser. CargoText (JS) then
+   trims the text so the cut lands cleanly on a line with "…".
+   (Clipping lives here, not on .cbox — overflow on .cbox would flatten the 3D.) */
+.cbox__body {
+  position: absolute;          /* also the offsetParent for the fit measurement */
+  top:    calc(var(--rail) + var(--pad-top));
+  bottom: calc(var(--rail) + var(--more-band));
+  left:   calc(var(--post) + var(--pad-x));
+  right:  calc(var(--post) + var(--pad-x));
+  overflow: hidden;
 }
 
-.solutions__card-icon-wrap {
-  display: inline-flex;
-  flex-shrink: 0;
-  padding: 10px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--icon-color) 12%, transparent);
-  border: 1.5px solid color-mix(in srgb, var(--icon-color) 30%, transparent);
-}
-
-.solutions__card-icon {
-  color: var(--icon-color);
-  display: block;
-}
-
-.solutions__card-title {
-  font-size: 1.05rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+.cbox__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--title-lines, 2);   /* JS lowers this if needed */
+  overflow: hidden;
+  max-width: calc(100% - 7.5rem);   /* clear the ID marks top-right */
+  font-size: clamp(0.95rem, 1.28vw, 1.15rem);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
   margin-bottom: 0.75rem;
-  color: #ffffff;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.3);
 }
 
-.solutions__card-bullets {
+.cbox__bullets {
+  list-style: none;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.cbox__bullets li {
+  position: relative;
   padding-left: 1.1rem;
-  list-style: disc;
+  font-size: clamp(0.78rem, 0.9vw, 0.86rem);
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.82);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
 }
 
-.solutions__card-bullets li {
-  font-size: 0.88rem;
-  line-height: 1.7;
-  color: rgba(255, 255, 255, 0.5);
-  margin-bottom: 0.45rem;
+.cbox__bullets li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.6em;
+  width: 6px;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.7);
 }
 
-.solutions__card-bullets li:last-child {
-  margin-bottom: 0;
+/* Last visible bullet, cut to the lines that fit, ending in "…" */
+.cbox__bullets li.is-clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--clamp);
+  overflow: hidden;
 }
+
+/* "+N more" when whole bullets didn't fit — stencil-style, pinned in its own
+   strip at the bottom-right so it never changes the size of the text area */
+.cbox__more {
+  position: absolute;
+  right:  calc(var(--post) + var(--pad-x));
+  bottom: calc(var(--rail) + 0.55rem);
+  line-height: 1;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+/* ── Responsive ───────────────────────────────────────────────────────────── */
+@media (max-width: 900px) {
+  .solutions__yard { --yard-gutter: 2rem; grid-template-columns: 1fr; grid-auto-rows: auto; gap: 3rem; }
+  .solutions__yard .cbox:nth-child(n) { grid-column: auto; }
+}
+
+/* Phones: a slightly taller container so a title + a bullet or two still fit */
+@media (max-width: 600px) {
+  .cbox { aspect-ratio: 1.9 / 1; --pad-x: 1.1rem; }
+}
+

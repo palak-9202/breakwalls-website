@@ -15,6 +15,13 @@
   --color-text-muted:   #737373;
   --color-text-light:   #ffffff;
   --color-border:       rgba(0, 0, 0, 0.08);
+  --color-border-strong: rgba(0, 0, 0, 0.16);
+
+  /* Single accent — change this one value to re-theme the accent everywhere */
+  --color-accent:       #14b8a6;
+
+  --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+  --ease-snap: cubic-bezier(0.16, 1, 0.3, 1);
 
   --nav-height: 64px;
   --max-width:  1200px;
